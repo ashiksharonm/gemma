@@ -223,12 +223,30 @@ class ChatSampler:
 def _print_stream(
     out: Iterator[_sampler.SamplerOutput],
 ) -> _sampler.SamplerOutput:
-  """Prints the streaming output."""
+  """Prints the streaming output.
+
+  Args:
+    out: Iterator of SamplerOutput states from the sampler.
+
+  Returns:
+    A SamplerOutput with the concatenated text from all yielded states.
+
+  Raises:
+    ValueError: If the iterator yields no states.
+  """
   text_tokens = []
+  last_state = None
   for state in out:
+    last_state = state
     text_tokens.append(state.text)
     if state.text == '<end_of_turn>':  # Last token is not printed.
       continue
     print(state.text, end='', flush=True)
-  out = dataclasses.replace(state, text=''.join(text_tokens))  # pylint: disable=undefined-variable,undefined-loop-variable
-  return out
+
+  if last_state is None:
+    raise ValueError(
+        'Streaming iterator yielded no states. This may indicate early '
+        'termination before any tokens were produced.'
+    )
+
+  return dataclasses.replace(last_state, text=''.join(text_tokens))
